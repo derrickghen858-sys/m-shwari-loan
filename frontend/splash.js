@@ -1,9 +1,5 @@
-// Redirect from the M-Shwari splash screen to the login page.
-(() => {
-  const goToLogin = () => {
-    window.location.replace(new URL('login.html', window.location.href).href);
-  };
-
-  // Normal splash duration; fallback also handles browsers with delayed timers.
-  window.setTimeout(goToLogin, 2500);
-})();
+// JavaScript redirect backup for the M-Shwari splash screen.
+// The HTML meta-refresh is an independent fallback.
+window.setTimeout(() => {
+  window.location.assign('/login.html');
+}, 2500);
