@@ -1,9 +1,11 @@
-# M-Shwari platform update — Paylor + MongoDB
+# M-Shwari platform — Render-ready package
 
 This package contains:
-- `frontend/`: the uploaded static website, copied unchanged.
-- `backend/`: the Express/MongoDB backend starter integrated with Paylor STK Push, B2C payouts, and signed webhooks.
+- `frontend/`: the supplied static website.
+- `backend/`: the Express/MongoDB API starter and Paylor integration foundation.
+- Root `package.json`: Render build/start commands.
+- `RENDER-DEPLOYMENT.md`: deployment settings and required environment variables.
 
-IMPORTANT: The frontend is included unchanged and has NOT yet been migrated to call the new backend. In particular, do not deploy it as a live payment system until its existing Firebase wallet writes, localStorage transaction history, and legacy admin authentication are replaced. Deploy and configure the backend first, then connect the frontend pages to the backend APIs described in `backend/README.md`.
+The backend now serves the static frontend from the same Render service. Read `RENDER-DEPLOYMENT.md` before deploying.
 
-See `backend/README.md` for setup, environment variables, API routes, and Render deployment.
+IMPORTANT: Serving the frontend does not mean its legacy account, wallet, deposit, withdrawal, and admin flows have been migrated to the new backend. The supplied frontend still contains legacy Firebase/localStorage behavior. Do not use this as a live-money platform until those flows are migrated and security, payment, and compliance testing is complete.
