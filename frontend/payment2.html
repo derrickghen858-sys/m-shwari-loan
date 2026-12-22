@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Loan Request - M-SHWARI</title>
+
+<style>
+
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+font-family:Arial,sans-serif;
+}
+
+body{
+background:#f3f3f3;
+padding:20px;
+}
+
+.header{
+background:#49B72F;
+color:white;
+padding:18px;
+text-align:center;
+font-size:22px;
+font-weight:bold;
+border-radius:12px;
+margin-bottom:15px;
+}
+
+.card{
+background:white;
+padding:20px;
+border-radius:15px;
+margin-bottom:15px;
+box-shadow:0 2px 10px rgba(0,0,0,.08);
+}
+
+h2{
+color:#49B72F;
+margin-bottom:15px;
+}
+
+.info{
+background:#eef9ee;
+padding:12px;
+border-left:4px solid #49B72F;
+border-radius:8px;
+margin-bottom:15px;
+line-height:1.6;
+}
+
+label{
+display:block;
+font-weight:bold;
+margin-bottom:8px;
+}
+
+input{
+width:100%;
+padding:15px;
+border:1px solid #ddd;
+border-radius:10px;
+margin-bottom:15px;
+font-size:16px;
+}
+
+button{
+width:100%;
+padding:15px;
+background:#49B72F;
+color:white;
+border:none;
+border-radius:10px;
+font-size:18px;
+font-weight:bold;
+cursor:pointer;
+}
+
+button:disabled{
+opacity:.6;
+}
+
+.loader{
+display:none;
+text-align:center;
+margin-top:15px;
+}
+
+.loader span{
+display:inline-block;
+width:10px;
+height:10px;
+background:#49B72F;
+border-radius:50%;
+margin:0 3px;
+animation:bounce 1.2s infinite;
+}
+
+.loader span:nth-child(2){
+animation-delay:.2s;
+}
+
+.loader span:nth-child(3){
+animation-delay:.4s;
+}
+
+@keyframes bounce{
+0%,80%,100%{
+transform:scale(0);
+}
+40%{
+transform:scale(1);
+}
+}
+
+.modal{
+display:none;
+position:fixed;
+top:0;
+left:0;
+width:100%;
+height:100%;
+background:rgba(0,0,0,.6);
+justify-content:center;
+align-items:center;
+z-index:9999;
+}
+
+.modal-box{
+width:90%;
+max-width:380px;
+background:white;
+border-radius:20px;
+padding:25px;
+text-align:center;
+}
+
+.icon{
+width:80px;
+height:80px;
+background:#49B72F;
+border-radius:50%;
+display:flex;
+justify-content:center;
+align-items:center;
+margin:auto;
+font-size:40px;
+color:white;
+margin-bottom:15px;
+}
+
+.fail{
+background:#e74c3c;
+}
+
+.modal-box h3{
+margin-bottom:10px;
+}
+
+.modal-box p{
+line-height:1.6;
+}
+
+</style>
+</head>
+<body>
+
+<div class="header">
+Loan Disbursement Request
+</div>
+
+<div class="card">
+
+<h2>Request Your Loan</h2>
+
+<div class="info">
+
+✅ Your loan qualification has been approved.
+
+Please provide your M-PESA number and the amount you wish to withdraw.
+
+Your request will be reviewed before funds are sent.
+
+</div>
+
+<p style="margin-bottom:15px;">
+<b>Qualified Loan:</b>
+<span id="qualifiedLoan">Loading...</span>
+</p>
+
+<label>M-PESA Phone Number</label>
+
+<input
+type="tel"
+id="phone"
+placeholder="07XXXXXXXX">
+
+<label>Loan Amount (KES)</label>
+
+<input
+type="number"
+id="amount"
+placeholder="Enter amount">
+
+<button id="submitBtn">
+Submit Loan Request
+</button>
+
+<div class="loader" id="loader">
+<span></span>
+<span></span>
+<span></span>
+</div>
+
+</div>
+
+<!-- SUCCESS -->
+
+<div class="modal" id="successModal">
+
+<div class="modal-box">
+
+<div class="icon">✓</div>
+
+<h3>Request Submitted</h3>
+
+<p>
+
+Your loan request has been submitted successfully.
+
+<br><br>
+
+Status:
+<b>Pending Approval</b>
+
+<br><br>
+
+Once approved, funds will be sent directly to your M-PESA number.
+
+</p>
+
+</div>
+
+</div>
+
+<!-- FAIL -->
+
+<div class="modal" id="failModal">
+
+<div class="modal-box">
+
+<div class="icon fail">✕</div>
+
+<h3>Request Failed</h3>
+
+<p id="failText"></p>
+
+<br>
+
+<button onclick="closeFail()">
+Try Again
+</button>
+
+</div>
+
+</div>
+
+<script type="module">
+
+import { auth, db } from "./firebase.js";
+import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js";
+
+import {
+doc,
+getDoc,
+collection,
+addDoc,
+serverTimestamp
+}
+from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
+
+let qualifiedLoan = 0;
+
+async function loadData(){
+
+const user = auth.currentUser;
+
+if(!user){
+location.href = "login.html";
+return;
+}
+
+const userRef =
+doc(db,"users",user.uid);
+
+const snap =
+await getDoc(userRef);
+
+if(!snap.exists()){
+showFail("Account not found");
+return;
+}
+
+const data =
+snap.data();
+
+qualifiedLoan = Number(
+    data.qualifiedLoan ??
+    data.loanAmount ??
+    0
+);
+
+document.getElementById(
+"qualifiedLoan"
+).innerHTML =
+"KES " +
+qualifiedLoan.toLocaleString();
+  
+document.getElementById("amount").value = qualifiedLoan;
+
+}
+
+onAuthStateChanged(auth, (user) => {
+
+if (user) {
+    loadData();
+} else {
+    location.href = "login.html";
+}
+
+});
+
+document.getElementById(
+"submitBtn"
+).addEventListener(
+"click",
+submitRequest
+);
+
+async function submitRequest(){
+
+const phone =
+document.getElementById(
+"phone"
+).value.trim();
+
+const amount =
+Number(
+document.getElementById(
+"amount"
+).value
+);
+
+if(!phone){
+
+showFail(
+"Please enter your M-PESA number."
+);
+
+return;
+}
+
+if(amount <= 0){
+
+showFail(
+"Enter a valid amount."
+);
+
+return;
+}
+
+if(amount > qualifiedLoan){
+
+showFail(
+"You cannot request more than your qualified loan amount."
+);
+
+return;
+}
+
+const btn =
+document.getElementById(
+"submitBtn"
+);
+
+const loader =
+document.getElementById(
+"loader"
+);
+
+btn.disabled = true;
+loader.style.display = "block";
+
+try{
+
+const user =
+auth.currentUser;
+
+await addDoc(
+collection(
+db,
+"loanRequests"
+),
+{
+userId:user.uid,
+phone:phone,
+amount:amount,
+status:"Pending",
+createdAt:serverTimestamp()
+}
+);
+
+let transactions =
+JSON.parse(
+localStorage.getItem(
+"transactions"
+)
+) || [];
+
+transactions.push({
+type:"Loan Request",
+amount:amount,
+status:"Pending",
+date:new Date().toLocaleString()
+});
+
+localStorage.setItem(
+"transactions",
+JSON.stringify(
+transactions
+)
+);
+
+document.getElementById(
+"successModal"
+).style.display =
+"flex";
+
+setTimeout(()=>{
+
+window.location.href =
+"dashboard.html";
+
+},3000);
+
+}catch(error){
+
+showFail(
+error.message
+);
+
+btn.disabled = false;
+loader.style.display =
+"none";
+
+}
+
+}
+
+function showFail(message){
+
+document.getElementById(
+"failText"
+).innerText =
+message;
+
+document.getElementById(
+"failModal"
+).style.display =
+"flex";
+
+}
+
+window.closeFail = function(){
+
+document.getElementById(
+"failModal"
+).style.display =
+"none";
+
+}
+
+</script>
+
+</body>
+</html>

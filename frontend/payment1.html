@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Loan Processing Fee - M-SHWARI</title>
+
+<style>
+
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+font-family:Arial,sans-serif;
+}
+
+body{
+background:#f3f3f3;
+padding:20px;
+}
+
+.header{
+background:#49B72F;
+color:white;
+padding:18px;
+text-align:center;
+font-size:22px;
+font-weight:bold;
+border-radius:12px;
+margin-bottom:15px;
+}
+
+.card{
+background:white;
+padding:20px;
+border-radius:15px;
+margin-bottom:15px;
+box-shadow:0 2px 10px rgba(0,0,0,.08);
+}
+
+h2{
+color:#49B72F;
+margin-bottom:15px;
+}
+
+.info{
+background:#eef9ee;
+padding:12px;
+border-left:4px solid #49B72F;
+border-radius:8px;
+margin-bottom:12px;
+line-height:1.6;
+}
+
+.warning{
+background:#fff4e5;
+border-left:4px solid orange;
+}
+
+.loan-box{
+font-size:18px;
+line-height:2;
+}
+
+.loan-box span{
+font-weight:bold;
+color:#49B72F;
+}
+
+.checkbox{
+margin-top:15px;
+display:flex;
+gap:10px;
+align-items:flex-start;
+}
+
+.checkbox input{
+margin-top:5px;
+}
+
+button{
+width:100%;
+padding:15px;
+border:none;
+border-radius:10px;
+background:#49B72F;
+color:white;
+font-size:18px;
+font-weight:bold;
+cursor:pointer;
+margin-top:20px;
+}
+
+button:disabled{
+opacity:.6;
+}
+
+.loader{
+display:none;
+text-align:center;
+margin-top:15px;
+}
+
+.loader span{
+display:inline-block;
+width:10px;
+height:10px;
+background:#49B72F;
+border-radius:50%;
+margin:0 3px;
+animation:bounce 1.2s infinite;
+}
+
+.loader span:nth-child(2){
+animation-delay:.2s;
+}
+
+.loader span:nth-child(3){
+animation-delay:.4s;
+}
+
+@keyframes bounce{
+0%,80%,100%{
+transform:scale(0);
+}
+40%{
+transform:scale(1);
+}
+}
+
+.modal{
+display:none;
+position:fixed;
+top:0;
+left:0;
+width:100%;
+height:100%;
+background:rgba(0,0,0,.6);
+justify-content:center;
+align-items:center;
+z-index:9999;
+}
+
+.modal-box{
+width:90%;
+max-width:380px;
+background:white;
+border-radius:20px;
+padding:25px;
+text-align:center;
+}
+
+.icon{
+width:80px;
+height:80px;
+background:#49B72F;
+border-radius:50%;
+display:flex;
+justify-content:center;
+align-items:center;
+margin:auto;
+font-size:40px;
+color:white;
+margin-bottom:15px;
+}
+
+.modal-box h3{
+color:#49B72F;
+margin-bottom:10px;
+}
+
+.modal-box p{
+line-height:1.6;
+margin-bottom:15px;
+}
+
+</style>
+</head>
+<body>
+
+<div class="header">
+M-SHWARI Loan Processing
+</div>
+
+<div class="card">
+
+<h2>Your Loan Qualification</h2>
+
+<div class="loan-box">
+
+Loan Qualified:
+<span id="qualifiedLoan">KES 0</span><br>
+
+Interest (5%):
+<span id="interest">KES 0</span><br>
+
+Total Repayment:
+<span id="repayment">KES 0</span><br>
+
+Refundable Security Deposit (20%):
+<span id="securityFee">KES 0</span>
+
+</div>
+
+</div>
+
+<div class="card">
+
+<div class="info">
+
+🎉 Congratulations!
+
+Based on your wallet balance and account activity, you qualify for a loan facility through M-SHWARI.
+
+</div>
+
+<div class="info">
+
+💡 Borrow today and grow your financial flexibility.
+
+The higher your wallet balance, the higher your future loan limit.
+
+</div>
+
+<div class="info warning">
+
+🔒 A refundable security deposit equal to 20% of your approved loan will be deducted from your wallet.
+
+This deposit is automatically refunded after full loan repayment.
+
+</div>
+
+<div class="checkbox">
+
+<input type="checkbox" id="agree">
+
+<label for="agree">
+
+I agree to the Terms & Conditions and authorize M-SHWARI to deduct the refundable 20% security deposit from my wallet.
+
+</label>
+
+</div>
+
+<button id="continueBtn">
+Agree & Continue
+</button>
+
+<div class="loader" id="loader">
+<span></span>
+<span></span>
+<span></span>
+</div>
+
+</div>
+
+<!-- SUCCESS MODAL -->
+
+<div class="modal" id="successModal">
+
+<div class="modal-box">
+
+<div class="icon">✓</div>
+
+<h3>Processing Fee Approved</h3>
+
+<p>
+
+Your refundable security deposit has been reserved successfully.
+
+Proceeding to the next step...
+
+</p>
+
+</div>
+
+</div>
+
+<script type="module">
+
+import { auth, db } from "./firebase.js";
+
+import {
+doc,
+getDoc,
+updateDoc,
+setDoc
+}
+from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
+
+let qualifiedLoan = 0;
+let securityFee = 0;
+let totalRepayment = 0;
+
+async function loadLoanData(){
+
+const user = auth.currentUser;
+
+if(!user){
+location.href = "login.html";
+return;
+}
+
+const userRef =
+doc(db,"users",user.uid);
+
+const snap =
+await getDoc(userRef);
+
+if(!snap.exists()){
+alert("Account not found");
+return;
+}
+
+const data = snap.data();
+
+const wallet = Number(data.wallet || 0);
+
+// ✅ USE SAVED LOAN FROM LOANS PAGE
+qualifiedLoan = Number(data.qualifiedLoan || 0);
+
+if(qualifiedLoan < 5000){
+
+alert(
+"Your wallet balance is too low to qualify for a loan."
+);
+
+location.href = "deposit.html";
+
+return;
+}
+
+const interest =
+qualifiedLoan * 0.05;
+
+totalRepayment =
+qualifiedLoan + interest;
+
+securityFee =
+qualifiedLoan * 0.20;
+
+document.getElementById(
+"qualifiedLoan"
+).innerText =
+"KES " +
+qualifiedLoan.toLocaleString();
+
+document.getElementById(
+"interest"
+).innerText =
+"KES " +
+interest.toLocaleString();
+
+document.getElementById(
+"repayment"
+).innerText =
+"KES " +
+totalRepayment.toLocaleString();
+
+document.getElementById(
+"securityFee"
+).innerText =
+"KES " +
+securityFee.toLocaleString();
+
+}
+
+auth.onAuthStateChanged(user=>{
+
+if(user){
+
+loadLoanData();
+
+}else{
+
+location.href="login.html";
+
+}
+
+});
+
+document.getElementById(
+"continueBtn"
+).addEventListener(
+"click",
+async()=>{
+
+const agree =
+document.getElementById("agree");
+
+if(!agree.checked){
+
+alert(
+"Please accept the Terms & Conditions."
+);
+
+return;
+}
+
+const btn =
+document.getElementById(
+"continueBtn"
+);
+
+const loader =
+document.getElementById(
+"loader"
+);
+
+btn.disabled = true;
+loader.style.display = "block";
+
+try{
+
+const user =
+auth.currentUser;
+
+const userRef =
+doc(db,"users",user.uid);
+
+const snap =
+await getDoc(userRef);
+
+const data =
+snap.data();
+
+const wallet =
+Number(data.wallet || 0);
+
+if(wallet < securityFee){
+
+alert(
+"Insufficient wallet balance for security deposit."
+);
+
+btn.disabled = false;
+loader.style.display = "none";
+
+return;
+}
+
+await updateDoc(
+userRef,
+{
+wallet:
+wallet - securityFee,
+
+securityDeposit:
+securityFee,
+
+qualifiedLoan:
+qualifiedLoan,
+
+loanRepayment:
+totalRepayment,
+
+loanStatus: "Processing",
+qualifiedLoan: qualifiedLoan,
+loanRepayment: totalRepayment,
+securityDeposit: securityFee,
+loanUpdatedAt: new Date().toISOString()
+}
+);
+
+localStorage.setItem(
+"qualifiedLoan",
+qualifiedLoan
+);
+
+localStorage.setItem(
+"securityFee",
+securityFee
+);
+
+localStorage.setItem(
+"loanRepayment",
+totalRepayment
+);
+
+const transactions =
+JSON.parse(
+localStorage.getItem(
+"transactions"
+)
+) || [];
+
+transactions.push({
+
+type:
+"Loan Security Deposit",
+
+amount:
+securityFee,
+
+status:
+"Completed",
+
+date:
+new Date().toLocaleString()
+
+});
+
+localStorage.setItem(
+"transactions",
+JSON.stringify(
+transactions
+)
+);
+
+document.getElementById(
+"successModal"
+).style.display =
+"flex";
+
+setTimeout(()=>{
+
+location.href =
+"payment2.html";
+
+},2000);
+
+}catch(error){
+
+alert(error.message);
+
+btn.disabled = false;
+loader.style.display = "none";
+
+}
+
+}
+);
+
+</script>
+
+</body>
+</html>
