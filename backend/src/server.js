@@ -4,6 +4,8 @@ import cors from 'cors';
 import helmet from 'helmet';
 import mongoose from 'mongoose';
 import rateLimit from 'express-rate-limit';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import authRoutes from './routes/auth.js';
 import walletRoutes from './routes/wallet.js';
 import depositRoutes from './routes/deposits.js';
@@ -20,6 +22,8 @@ if (process.env.JWT_SECRET.length < 32) {
 }
 
 const app = express();
+const currentDir = path.dirname(fileURLToPath(import.meta.url));
+const frontendDir = path.resolve(currentDir, '../../frontend');
 app.disable('x-powered-by');
 app.use(helmet());
 const allowedOrigins = (process.env.CORS_ORIGINS || '')
@@ -38,22 +42,11 @@ app.use(express.json({
 }));
 app.use('/api', rateLimit({ windowMs: 60_000, limit: 100, standardHeaders: true, legacyHeaders: false }));
 
-// Root endpoint: visiting the Render service URL should not return "Cannot GET /".
-app.get('/', (_req, res) => {
-  res.status(200).json({
-    ok: true,
-    service: 'm-shwari-platform-api',
-    message: 'M-Shwari API is running.',
-    health: '/api/health'
-  });
-});
+// Serve the existing website from the same Render service as the API.
+// The frontend files remain in the project-level /frontend directory.
+app.use(express.static(frontendDir));
 
-app.get('/api/health', (_req, res) => res.json({
-  ok: true,
-  service: 'platform-api',
-  status: 'healthy'
-}));
-
+app.get('/api/health', (_req, res) => res.json({ ok: true, service: 'platform-api' }));
 app.use('/api/webhooks', webhookRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/wallet', walletRoutes);
@@ -61,9 +54,12 @@ app.use('/api/deposits', depositRoutes);
 app.use('/api/withdrawals', withdrawalRoutes);
 app.use('/api/admin', adminRoutes);
 
-// Return a predictable JSON response for unknown URLs.
-app.use((_req, res) => {
-  res.status(404).json({ error: 'Not found', message: 'Check the API endpoint URL.' });
+// JSON 404 for unknown API or website paths.
+app.use((req, res) => {
+  if (req.path.startsWith('/api/')) {
+    return res.status(404).json({ error: 'Not found', message: 'Check the API endpoint URL.' });
+  }
+  return res.status(404).send('Page not found');
 });
 
 // Central error handler.
