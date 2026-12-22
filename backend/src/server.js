@@ -38,7 +38,22 @@ app.use(express.json({
 }));
 app.use('/api', rateLimit({ windowMs: 60_000, limit: 100, standardHeaders: true, legacyHeaders: false }));
 
-app.get('/api/health', (_req, res) => res.json({ ok: true, service: 'platform-api' }));
+// Root endpoint: visiting the Render service URL should not return "Cannot GET /".
+app.get('/', (_req, res) => {
+  res.status(200).json({
+    ok: true,
+    service: 'm-shwari-platform-api',
+    message: 'M-Shwari API is running.',
+    health: '/api/health'
+  });
+});
+
+app.get('/api/health', (_req, res) => res.json({
+  ok: true,
+  service: 'platform-api',
+  status: 'healthy'
+}));
+
 app.use('/api/webhooks', webhookRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/wallet', walletRoutes);
@@ -46,10 +61,18 @@ app.use('/api/deposits', depositRoutes);
 app.use('/api/withdrawals', withdrawalRoutes);
 app.use('/api/admin', adminRoutes);
 
+// Return a predictable JSON response for unknown URLs.
+app.use((_req, res) => {
+  res.status(404).json({ error: 'Not found', message: 'Check the API endpoint URL.' });
+});
+
+// Central error handler.
 app.use((err, _req, res, _next) => {
-  const status = err.status || 500;
-  if (status >= 500) console.error(err.message);
-  res.status(status).json({ error: status >= 500 ? 'Internal server error' : err.message });
+  const status = err.status || (err.type === 'entity.parse.failed' ? 400 : 500);
+  if (status >= 500) console.error(err);
+  res.status(status).json({
+    error: status >= 500 ? 'Internal server error' : err.message
+  });
 });
 
 const port = Number(process.env.PORT || 10000);
